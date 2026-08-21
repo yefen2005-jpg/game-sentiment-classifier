@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游戏评论舆情分类器 · AI 舆情洞察工具</title>
+<style>
+:root{
+  --bg:#0e1120; --card:#151a2e; --card2:#1b2140; --border:#272e52;
+  --tx:#e8eaf2; --sub:#9aa3c0; --acc:#7c6cf0; --acc2:#22d3ee;
+  --pos:#34d399; --neu:#fbbf24; --neg:#f87171;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;line-height:1.65}
+.container{max-width:1120px;margin:0 auto;padding:28px 20px 60px}
+.hero{padding:38px 0 10px;text-align:center}
+.hero h1{font-size:32px;font-weight:800;letter-spacing:1px;
+  background:linear-gradient(90deg,var(--acc),var(--acc2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .sub{color:var(--sub);margin-top:8px;font-size:14px}
+.hero .badges{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.badge{font-size:12px;color:var(--acc2);border:1px solid rgba(34,211,238,.35);
+  background:rgba(34,211,238,.07);padding:3px 10px;border-radius:999px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px 24px;margin-top:22px}
+.step-title{font-size:17px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.step-title .no{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:13px;font-weight:800;flex:none}
+.step-desc{color:var(--sub);font-size:13px;margin-bottom:14px}
+.tabbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:7px 16px;border-radius:9px;border:1px solid var(--border);background:var(--card2);
+  color:var(--sub);font-size:13px;cursor:pointer;transition:.15s;user-select:none}
+.tab:hover{color:var(--tx)}
+.tab.active{background:linear-gradient(135deg,rgba(124,108,240,.25),rgba(34,211,238,.18));
+  color:var(--tx);border-color:var(--acc)}
+.tabpane{display:none}
+.tabpane.active{display:block}
+textarea,input[type=text],input[type=password],select{
+  width:100%;background:#0f1326;border:1px solid var(--border);border-radius:9px;
+  color:var(--tx);padding:10px 12px;font-size:13px;font-family:inherit;outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--acc)}
+textarea{min-height:150px;resize:vertical}
+label.fld{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.formrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.hint{font-size:12px;color:var(--sub);margin-top:8px}
+.warn-box{margin-top:12px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.07);
+  border-radius:10px;padding:12px 14px;font-size:12.5px;color:#e5d9a8}
+.warn-box b{color:var(--neu)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:10px;cursor:pointer;
+  padding:11px 26px;font-size:14px;font-weight:700;font-family:inherit;transition:.15s}
+.btn.primary{background:linear-gradient(135deg,var(--acc),#5a8dee);color:#fff;box-shadow:0 6px 20px rgba(124,108,240,.35)}
+.btn.primary:hover{filter:brightness(1.12)}
+.btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--border)}
+.btn.ghost:hover{border-color:var(--acc2);color:var(--acc2)}
+.btn.small{padding:7px 14px;font-size:12.5px;font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.runbar{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap}
+.chip-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.chip-card{border:1px solid var(--border);border-radius:11px;padding:13px 14px;cursor:pointer;
+  background:var(--card2);transition:.15s;font-size:13px}
+.chip-card:hover{border-color:var(--acc2)}
+.chip-card.active{border-color:var(--acc);background:linear-gradient(135deg,rgba(124,108,240,.16),rgba(34,211,238,.10))}
+.chip-card .t{font-weight:700;margin-bottom:4px}
+.chip-card .d{color:var(--sub);font-size:12px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 18px;min-width:130px;flex:1}
+.kpi .k{font-size:12px;color:var(--sub)}
+.kpi .v{font-size:22px;font-weight:800;margin-top:2px}
+.kpi .v.pos{color:var(--pos)} .kpi .v.neu{color:var(--neu)} .kpi .v.neg{color:var(--neg)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grid-2{grid-template-columns:1fr}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
+.chart-card h3{font-size:14px;margin-bottom:10px;color:var(--tx)}
+.chart-box{height:330px;width:100%}
+.fb-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 0}
+.fb-legend{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--sub)}
+.fb-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.fb-bar{margin:9px 0}
+.fb-bar .lab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sub);margin-bottom:3px}
+.fb-bar .track{height:14px;border-radius:7px;background:#0f1326;overflow:hidden;display:flex}
+.fb-bar .seg{height:100%}
+.insight-card{margin-top:16px;border-radius:14px;padding:22px 26px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(124,108,240,.20),rgba(34,211,238,.12));border:1px solid rgba(124,108,240,.5)}
+.insight-card .tt{font-size:13px;color:var(--acc2);font-weight:700;letter-spacing:2px;margin-bottom:8px}
+.insight-card .big{font-size:19px;font-weight:800;line-height:1.6}
+.insight-card .meta{margin-top:10px;font-size:12.5px;color:var(--sub)}
+.issue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.issue-card{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--neg);
+  border-radius:12px;padding:15px 16px}
+.issue-card h4{font-size:14.5px;display:flex;justify-content:space-between;align-items:center}
+.issue-card h4 .n{color:var(--neg);font-size:12.5px;font-weight:600}
+.issue-card .adv{font-size:12.5px;color:#cfd6ea;margin-top:8px;background:rgba(248,113,113,.08);
+  border-radius:8px;padding:8px 10px}
+.issue-card .quote{font-size:12px;color:var(--sub);margin-top:8px;font-style:italic}
+.issue-card .quote::before{content:"「"} .issue-card .quote::after{content:"」"}
+.tablewrap{margin-top:16px;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:auto;max-height:430px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:720px}
+th{position:sticky;top:0;background:#1a2038;color:var(--sub);font-weight:600;text-align:left;
+  padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid rgba(39,46,82,.55);vertical-align:top;color:#d4d9ea}
+tr:hover td{background:rgba(124,108,240,.05)}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin:1px 3px 1px 0;white-space:nowrap}
+.tag.pos{background:rgba(52,211,153,.14);color:var(--pos);border:1px solid rgba(52,211,153,.4)}
+.tag.neu{background:rgba(251,191,36,.12);color:var(--neu);border:1px solid rgba(251,191,36,.4)}
+.tag.neg{background:rgba(248,113,113,.13);color:var(--neg);border:1px solid rgba(248,113,113,.4)}
+.tag.topic{background:rgba(34,211,238,.10);color:var(--acc2);border:1px solid rgba(34,211,238,.3)}
+.tag.hit{background:rgba(154,163,192,.10);color:var(--sub);border:1px solid rgba(154,163,192,.25)}
+details.engine{margin-top:12px;border:1px dashed var(--border);border-radius:10px;padding:10px 14px}
+details.engine summary{cursor:pointer;font-size:13px;color:var(--acc2);font-weight:600}
+.engine-status{font-size:12px;color:var(--sub);margin-top:6px}
+.offline-note{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--sub);
+  background:rgba(52,211,153,.06);border:1px solid rgba(52,211,153,.25);border-radius:10px;padding:11px 14px}
+.offline-note b{color:var(--pos)}
+.hidden{display:none}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:#232a4d;border:1px solid var(--acc);color:var(--tx);padding:11px 22px;border-radius:11px;
+  font-size:13px;transition:.25s;pointer-events:none;z-index:99;max-width:80vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.exportbar{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+footer{margin-top:40px;text-align:center;color:#5c6488;font-size:12px;line-height:2}
+a{color:var(--acc2);text-decoration:none}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.25);
+  border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="container">
+<header class="hero">
+  <h1>游戏评论舆情分类器</h1>
+  <p class="sub">输入一批游戏评论（或视频链接） → 自动输出 情感分布 · 核心议题聚类 · 一句话复盘建议</p>
+  <div class="badges">
+    <span class="badge">秋招作品集示例</span>
+    <span class="badge">AI 协作生成</span>
+    <span class="badge">离线词典引擎 + 在线 LLM 增强</span>
+    <span class="badge">单文件 · 零依赖部署</span>
+  </div>
+</header>
+
+<section class="card">
+  <div class="step-title"><span class="no">1</span>输入数据</div>
+  <p class="step-desc">三种方式任选：粘贴评论 / 输入视频链接 / 加载内置仿真样本（模拟抖音、快手评论抓取结果）。</p>
+  <div class="tabbar">
+    <div class="tab active" data-tab="paste">粘贴评论</div>
+    <div class="tab" data-tab="link">视频链接</div>
+    <div class="tab" data-tab="sample">仿真样本数据</div>
+  </div>
+  <div class="tabpane active" id="pane-paste">
+    <textarea id="pasteBox" placeholder="每行一条评论，例如：&#10;画面真的绝了，每一帧都能当壁纸&#10;抽卡概率太低了，吃相难看，退游了"></textarea>
+    <p class="hint">已输入 <span id="pasteCount">0</span> 条（自动去重、过滤过短与纯表情内容）</p>
+  </div>
+  <div class="tabpane" id="pane-link">
+    <label class="fld">抖音 / 快手 / B站 视频链接</label>
+    <input type="text" id="videoLink" placeholder="https://www.douyin.com/video/xxxxxxxxxxxxxxxx">
+    <label class="fld">选择要演示的舆情场景（Demo 内置数据）</label>
+    <select id="scenarioSel"></select>
+    <div class="warn-box">
+      <b>为什么这里用内置样本？</b> 静态网页受浏览器跨域与平台反爬限制，无法直接抓取评论区，
+      生产架构需由后端爬虫服务（Playwright / CDP）提供 API —— 完整方案与合规红线见
+      《01-工具与模型选择.md》第五节。Demo 中以三组仿真样本（模拟真实抓取结果）验证全链路分析能力，
+      不同视频呈现完全不同的舆情结构，可直接用于面试演示。
+    </div>
+  </div>
+  <div class="tabpane" id="pane-sample">
+    <div class="chip-row" id="sampleCards"></div>
+    <p class="hint">仿真数据为虚构游戏《幻境之旅》三类视频下的评论，刻意覆盖不同舆情结构，仅用于演示。</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="step-title"><span class="no">2</span>选择分析引擎</div>
+  <div class="offline-note">
+    <span>默认引擎：</span>
+    <span><b>离线中文游戏舆情词典引擎</b> —— 正向/负向词表 + 否定词翻转 + 程度副词加权 + 关键词议题字典 + 规则化复盘模板。
+    无需网络、无需 API Key，秒级出结果；它是 Prompt 工程的产品化简化版（映射关系见《02-Prompt工程文档.md》第八节）。</span>
+  </div>
+  <details class="engine">
+    <summary>在线 LLM 增强模式（可选）—— 填入 API Key 后，按文档 P1/P2 合并 Prompt 真实调用大模型</summary>
+    <div class="formrow">
+      <div><label class="fld">服务商</label>
+        <select id="provSel">
+          <option value="deepseek">DeepSeek（推荐，性价比+黑话理解）</option>
+          <option value="moonshot">Moonshot Kimi</option>
+          <option value="openai">OpenAI</option>
+          <option value="compat">其它 OpenAI 兼容接口</option>
+        </select></div>
+      <div><label class="fld">Base URL</label><input type="text" id="baseUrl"></div>
+      <div><label class="fld">模型名</label><input type="text" id="modelName"></div>
+      <div><label class="fld">API Key（仅保存在本地内存中）</label><input type="password" id="apiKey" placeholder="sk-..."></div>
+    </div>
+    <div class="engine-status" id="llmStatus">未调用。提示：若接口不支持浏览器跨域（CORS），将自动保留离线引擎结果并提示。</div>
+  </details>
+  <div class="runbar">
+    <button class="btn primary" id="btnRun">开始分析（离线引擎）</button>
+    <button class="btn ghost" id="btnLLM">先用在线 LLM 增强，再出报告</button>
+    <span class="hint" id="runHint"></span>
+  </div>
+</section>
+<section class="hidden" id="results">
+  <div class="card" style="margin-top:22px">
+    <div class="step-title"><span class="no">3</span>分析结果</div>
+    <p class="step-desc" id="resMeta"></p>
+    <div class="chips" id="summaryChips"></div>
+    <div class="grid-2">
+      <div class="chart-card"><h3>情感分布</h3><div class="chart-box" id="donutBox"></div></div>
+      <div class="chart-card"><h3>议题热度 × 情感构成</h3><div class="chart-box" id="topicBox"></div></div>
+    </div>
+    <div class="insight-card">
+      <div class="tt">一句话复盘建议</div>
+      <div class="big" id="insightText"></div>
+      <div class="meta" id="insightMeta"></div>
+    </div>
+    <div class="issue-grid" id="issueCards"></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>评论原文</th><th>情感</th><th>情绪</th><th>议题</th><th>命中线索</th></tr></thead>
+      <tbody id="reviewTbody"></tbody>
+    </table></div>
+    <div class="exportbar">
+      <button class="btn ghost small" id="btnCopy">复制 Markdown 报告</button>
+      <button class="btn ghost small" id="btnDownload">下载报告 .md</button>
+      <span class="hint">报告可直接粘贴进周报或竞品分析文档。</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  本工具由 AI 协作生成，作为秋招作品集演示 · 样本数据纯属虚构 · 仅用于研究分析，遵循数据合规红线<br>
+  方法论见《01-工具与模型选择.md》 · 提示词见《02-Prompt工程文档.md》
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= 场景与仿真样本 ================= */
+const SCENARIOS=[
+  {id:"all",name:"全部样本（合并视角）",desc:"三段视频评论合并，看整体舆情全貌",tags:"ABC"},
+  {id:"A",name:"视频A · 2.0版本更新宣传片",desc:"版本更新节点：性能、氪金与匹配问题集中爆发",tags:"A"},
+  {id:"B",name:"视频B · 新角色「白鸦」PV",desc:"内容营销节点：口碑分化，美术、定价与人设争议",tags:"B"},
+  {id:"C",name:"视频C · 2.1版本延期致歉公告",desc:"危机公关节点：补偿诚意与信任损耗的拉扯",tags:"C"}
+];
+const RAW_SAMPLES=[
+["画面真的绝了，每一帧都能当壁纸，音乐也治愈","B"],
+["剧情太刀了，第三章直接看哭，文案用心了","B"],
+["战斗手感丝滑，连招有深度，硬核玩家狂喜","AB"],
+["零氪也能玩，福利给得多，策划这次良心","AC"],
+["新手引导细致，上手快，不肝不氪","A"],
+["白鸦的人设太戳我了，配音也绝，直接入坑","B"],
+["世界观越来越丰满了，伏笔回收那一刻鸡皮疙瘩","B"],
+["打击感是同类里顶级的，音效也带感","AB"],
+["活动白嫖就能拿满奖励，这运营我吹爆","C"],
+["更新后帧数稳了不少，优化有进步","C"],
+["这次版本的BOSS机制设计真有想法，打一晚上不腻","A"],
+["音乐组永远的神，新地图BGM循环一整天","AB"],
+["补偿直接发了十连，相比同行算有诚意了","C"],
+["剧情分支选项真的影响结局，代入感强","B"],
+["社区氛围也不错，大佬攻略多，萌新友好","A"],
+["玩法还行，就是有点肝，观望后续更新","A"],
+["中规中矩，画面不错但玩法没太多新意","A"],
+["白鸦好看是好看，但感觉又是个卖皮肤的","B"],
+["补偿方案诚意是有的，但延期这事还是扣分","C"],
+["先玩一周看看，不急着下结论","A"],
+["福利还行，但卡池深度有点劝退","B"],
+["抽卡概率也太低了，180抽才出UP，吃相难看","B"]
+];
+const RAW_SAMPLES_2=[
+["优化太差，打副本必闪退，手机烫得能煎蛋","A"],
+["更新完卡成PPT，帧数暴跌，赶紧修bug","A"],
+["匹配机制有毒，把把遇到挂机的，纯坐牢","A"],
+["活动全在逼氪，不充钱打不过，策划只想圈钱","A"],
+["外挂满天飞，举报没用，这样下去必凉","A"],
+["剧情虎头蛇尾，后期文案敷衍，失望","B"],
+["又延期？上次说的优化呢，补偿就打发叫花子呢","C"],
+["每次道歉都很诚恳，每次版本都很拉胯","C"],
+["新角色强度全靠数值堆，老角色直接退环境，骗氪","B"],
+["服务器一进活动就崩，加载转圈三分钟","AC"],
+["暗改概率实锤了，保底之前全是歪的","B"],
+["新手期送的资源少得可怜，不氪根本推不动图","A"],
+["公告写得含糊其辞，关键问题一个不回答","C"],
+["立绘缩水，特效也砍了，美术组是不是换人了","B"],
+["连招后摇改长了，手感倒退，平衡性负优化","A"],
+["客服电话打不通，反馈bug没人理","C"],
+["肝度太高了，每天日常两小时起步，上班党玩不起","A"],
+["白鸦建模和立绘差太远，货不对板","B"],
+["充值入口藏得深就算了，退款流程还故意设卡","C"],
+["说是优化，发热反而更严重了，负优化实锤","A"],
+["PV欺诈，白鸦实际手感僵得不行","B"]
+];
+for(const r of RAW_SAMPLES_2){RAW_SAMPLES.push(r);}
+
+/* ================= 离线词典引擎 ================= */
+const POS_PHRASES=["永远的神","吃相好看","白嫖","不氪","零氪","不肝","护肝","有进步","有想法","有诚意","代入感强","吹爆","上头","狂喜"];
+const NEG_PHRASES=["吃相难看","负优化","货不对板","虎头蛇尾","肝度太高","打发叫花子","含糊其辞","故意设卡","少得可怜","没人理","打不通","退环境","PV欺诈","卖皮肤","卡成PPT","太卡","好卡","玩不起","劝退","推不动","拉胯","暴跌","崩了","就崩","闪退","卡顿","掉线"];
+const POS_WORDS=["好玩","有趣","精彩","良心","惊艳","流畅","细腻","优秀","推荐","喜欢","爱了","用心","诚意","满意","惊喜","好评","必玩","神作","治愈","爽快","公平","细致","不错","丝滑","解压","感动","震撼","绝了","封神","宝藏","戳我","入坑","友好","带感","顶级","鸡皮疙瘩","看哭","稳了","新意"];
+const NEG_WORDS=["垃圾","逼氪","骗氪","圈钱","氪金","外挂","摆烂","敷衍","失望","恶心","差评","退款","割韭菜","跑路","阴间","坐牢","折磨","血压","崩溃","难受","退游","卸载","有毒","糟糕","糊弄","暗改","缩水","延期","外挂","发热","欺诈","设卡","挂机","歪","凉","坑","肝","差","骗"];
+const NEGATION=["不太","不是","不","没","无"];
+const DEGREE={"太":1.4,"超":1.4,"巨":1.4,"真":1.2,"特别":1.3,"非常":1.3,"真的":1.2,"有点":0.7,"稍微":0.6,"略":0.6};
+const EMOTION_MAP={
+  "愤怒":["垃圾","恶心","吃相难看","圈钱","骗氪","逼氪","外挂","暗改","欺诈","设卡","割韭菜","坑钱"],
+  "失望":["失望","退游","卸载","凉","敷衍","缩水","虎头蛇尾","没人理","拉胯","跑路"],
+  "焦虑":["卡顿","闪退","掉线","崩溃","发热","卡成PPT","崩了","服务器"],
+  "赞赏":["良心","用心","诚意","惊艳","神作","顶级","丝滑","带感","吹爆","封神","宝藏","有诚意"],
+  "喜爱":["喜欢","爱了","入坑","戳我","好看","好听","治愈","上头"],
+  "感动":["看哭","刀了","鸡皮疙瘩","代入感强","感动"],
+  "期待":["观望","再看看","先玩","先玩一周"]
+};
+const TOPICS={
+  "玩法机制":["玩法","手感","操作","技能","战斗","连招","打击感","关卡","副本","机制","策略","养成","BOSS","后摇"],
+  "画面音乐":["画面","美术","建模","立绘","特效","画质","音乐","音效","配音","画风","BGM","壁纸"],
+  "氪金物价":["氪","充值","抽卡","概率","保底","礼包","性价比","福利","价格","UP","卡池","月卡","退款","十连"],
+  "运营活动":["活动","更新","版本","维护","补偿","策划","公告","联动","运营","延期","道歉"],
+  "性能稳定":["卡顿","闪退","bug","优化","加载","掉线","发热","服务器","帧数","崩溃","卡成","烫"],
+  "剧情世界观":["剧情","故事","世界观","角色","人设","文案","伏笔","结局","代入感"],
+  "竞技环境":["匹配","队友","排位","外挂","挂机","平衡","公会","社交","环境","举报","竞技"],
+  "新手体验":["新手","引导","教程","上手","肝","门槛","日常","资源"]
+};
+const TOPIC_ADVICE={
+  "玩法机制":"玩法口碑出现裂痕：建议从评论区回收具体不满点（手感/平衡/机制），以灰度调整+开发者沟通的方式快速响应",
+  "画面音乐":"视听口碑波动：排查近期美术资产是否缩水或音效存在 bug，及时以版本说明回应玩家疑虑",
+  "氪金物价":"负评集中在付费层：建议重新校准抽卡保底与礼包定价比例，用公告讲清调整诚意，稳住付费盘基本盘",
+  "运营活动":"活动/公告争议较大：建议做一次活动满意度快调研，重估奖励结构与预告节奏，避免信任继续损耗",
+  "性能稳定":"闪退/卡顿是流失第一推手：建议立即立性能专项，给出版本级性能回归基线与修复时间表",
+  "剧情世界观":"剧情口碑下滑：建议复核后期叙事节奏与文案质量，可用支线内容弥补体验断层",
+  "竞技环境":"匹配环境正在侵蚀竞技信任：建议加强外挂检测与举报反馈闭环，并公示治理数据",
+  "新手体验":"新手/成长体验被抱怨：建议简化前期引导节奏，优化资源产出曲线，降低首日流失"
+};
+
+function cleanList(texts){
+  const seen=new Set(); const out=[]; let dup=0,short=0;
+  for(const raw of texts){
+    let t=String(raw).replace(/\s+/g," ").trim();
+    t=t.replace(/https?:\/\/\S+/g," ").replace(/\[[^\]]{1,8}\]/g,"").trim();
+    if(t.length<3){short++;continue;}
+    if(seen.has(t)){dup++;continue;}
+    seen.add(t);out.push(t);
+  }
+  return {valid:out,dup:dup,short:short,rawCount:texts.length};
+}
+function buildWordBank(){
+  const bank=[];
+  for(const w of NEG_PHRASES) bank.push({w:w,pol:-1});
+  for(const w of POS_PHRASES) bank.push({w:w,pol:1});
+  for(const w of NEG_WORDS) bank.push({w:w,pol:-1});
+  for(const w of POS_WORDS) bank.push({w:w,pol:1});
+  bank.sort(function(a,b){return b.w.length-a.w.length;});
+  return bank;
+}
+const WORD_BANK=buildWordBank();
+function scanSentiment(text){
+  const used=new Array(text.length).fill(false);
+  const hits=[];
+  for(const item of WORD_BANK){
+    let idx=text.indexOf(item.w);
+    while(idx>=0){
+      let free=true;
+      for(let i=idx;i<idx+item.w.length;i++){if(used[i]){free=false;break;}}
+      if(free){
+        const pre=text.slice(Math.max(0,idx-3),idx);
+        let negated=false;
+        for(const n of NEGATION){if(pre.indexOf(n)>=0){negated=true;break;}}
+        let deg=1;
+        for(const d in DEGREE){if(pre.lastIndexOf(d)===pre.length-d.length){deg=DEGREE[d];break;}}
+        const effPol=negated?(-item.pol):item.pol;
+        const score=effPol*deg*(negated?0.9:1);
+        hits.push({word:item.w,pol:effPol,score:score,negated:negated});
+        for(let i=idx;i<idx+item.w.length;i++){used[i]=true;}
+      }
+      idx=text.indexOf(item.w,idx+1);
+    }
+  }
+  let total=0;for(const h of hits){total+=h.score;}
+  return {hits:hits,score:total};
+}
+function classify(score){
+  if(score>=0.9)return "正面";
+  if(score<=-0.9)return "负面";
+  return "中性";
+}
+function getEmotions(hits){
+  const set=[];
+  for(const h of hits){
+    for(const emo in EMOTION_MAP){
+      if(EMOTION_MAP[emo].indexOf(h.word)>=0 && set.indexOf(emo)<0){set.push(emo);}
+    }
+  }
+  if(!set.length)return ["平静"];
+  return set.slice(0,3);
+}
+function getTopics(text){
+  const res=[];
+  for(const topic in TOPICS){
+    const kws=TOPICS[topic];let hit=false;
+    for(const k of kws){if(text.indexOf(k)>=0){hit=true;break;}}
+    if(hit)res.push(topic);
+  }
+  return res.length?res:["其他"];
+}
+function pct(n,total){return total?(n/total*100).toFixed(1):"0.0";}
+
+function runPipeline(texts){
+  const clean=cleanList(texts);
+  const items=[];
+  for(const t of clean.valid){
+    const s=scanSentiment(t);
+    items.push({
+      text:t, score:+s.score.toFixed(2),
+      sentiment:classify(s.score),
+      emotions:getEmotions(s.hits),
+      topics:getTopics(t),
+      hits:s.hits.map(function(h){return (h.negated?"¬":"")+h.word+((Math.abs(h.score-1)>0.01||Math.abs(h.score+1)>0.01)?("×"+Math.abs(h.score).toFixed(1)):"");}),
+      engine:"词典"
+    });
+  }
+  return summarize(items,clean,"离线词典引擎");
+}
+
+function summarize(items,clean,engineName){
+  const total=items.length;
+  let pos=0,neu=0,neg=0;
+  const topicMap={};
+  for(const it of items){
+    if(it.sentiment==="正面")pos++;
+    else if(it.sentiment==="负面")neg++;
+    else neu++;
+    for(const tp of it.topics){
+      if(!topicMap[tp])topicMap[tp]={topic:tp,total:0,pos:0,neu:0,neg:0,negSamples:[]};
+      const rec=topicMap[tp];rec.total++;
+      if(it.sentiment==="正面")rec.pos++;
+      else if(it.sentiment==="负面"){rec.neg++;if(rec.negSamples.length<3)rec.negSamples.push(it.text);}
+      else rec.neu++;
+    }
+  }
+  const topicStats=Object.keys(topicMap).map(function(k){
+    const r=topicMap[k];r.rate=r.total?+(r.neg/r.total*100).toFixed(1):0;return r;
+  }).sort(function(a,b){return b.total-a.total;});
+  const dist={total:total,pos:pos,neu:neu,neg:neg,
+    posPct:pct(pos,total),neuPct:pct(neu,total),negPct:pct(neg,total)};
+  return {items:items,clean:clean,dist:dist,topicStats:topicStats,
+    insight:buildInsights(items,dist,topicStats),engine:engineName};
+}
+
+function buildInsights(items,dist,topicStats){
+  const risky=topicStats.filter(function(t){return t.topic!=="其他"&&t.neg>=1;})
+    .sort(function(a,b){return b.neg-a.neg||b.rate-a.rate;});
+  const risks=risky.slice(0,3).map(function(t){
+    return {topic:t.topic,neg:t.neg,total:t.total,rate:t.rate,
+      sample:t.negSamples[0]||"",advice:TOPIC_ADVICE[t.topic]||"建议针对该议题回收更多反馈后制定专项优化"};
+  });
+  const best=topicStats.filter(function(t){return t.topic!=="其他"&&t.pos>=1;})
+    .sort(function(a,b){return b.pos-a.pos;})[0];
+  let suggestion;
+  if(!risks.length){
+    suggestion="舆情整体健康，暂无明显风险议题，建议保持当前运营节奏并持续监测新一轮评论。";
+  }else{
+    suggestion=risks[0].advice;
+    if(dist.total&&dist.neg/dist.total>0.35){
+      suggestion+="（负面占比已达 "+dist.negPct+"%，进入警戒区间，建议本周内响应）";
+    }
+  }
+  const strength=best?
+    ("「"+best.topic+"」是当前口碑支柱（正面提及 "+best.pos+" 条），建议在后续版本与传播素材中延续并放大这一记忆点")
+    :"各议题均未形成明显口碑优势，建议尽快围绕单一卖点建立玩家记忆点";
+  const headline="共 "+dist.total+" 条有效评论：正面 "+dist.pos+"（"+dist.posPct+"%） · 中性 "+dist.neu+"（"+dist.neuPct+"%） · 负面 "+dist.neg+"（"+dist.negPct+"%）";
+  return {headline:headline,suggestion:suggestion,risks:risks,strength:strength};
+}
+
+function getScenarioTexts(tags){
+  const out=[];
+  for(const r of RAW_SAMPLES){if(tags.indexOf("all")>=0||r[1].split("").some(function(c){return tags.indexOf(c)>=0;}))out.push(r[0]);}
+  return out;
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function toast(msg){
+  const el=window.__toastEl;if(!el)return;
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer=setTimeout(function(){el.classList.remove("show");},3200);
+}
+/* ================= 图表（ECharts CDN + 无网降级） ================= */
+let CHART_LIB_READY=false, CHART_LIB_FAILED=false;
+function ensureECharts(cb){
+  if(window.echarts){CHART_LIB_READY=true;cb();return;}
+  if(CHART_LIB_FAILED){cb();return;}
+  const urls=["https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js",
+              "https://unpkg.com/echarts@5.5.0/dist/echarts.min.js"];
+  let i=0;
+  (function next(){
+    if(i>=urls.length){CHART_LIB_FAILED=true;cb();return;}
+    const sc=document.createElement("script");
+    sc.src=urls[i++];
+    sc.onload=function(){CHART_LIB_READY=true;cb();};
+    sc.onerror=function(){next();};
+    document.head.appendChild(sc);
+  })();
+}
+const SENT_COLORS={"正面":"#34d399","中性":"#fbbf24","负面":"#f87171"};
+function renderDonut(el,dist){
+  const data=[
+    {name:"正面",value:dist.pos,itemStyle:{color:SENT_COLORS["正面"]}},
+    {name:"中性",value:dist.neu,itemStyle:{color:SENT_COLORS["中性"]}},
+    {name:"负面",value:dist.neg,itemStyle:{color:SENT_COLORS["负面"]}}
+  ];
+  if(window.echarts){
+    el.innerHTML="";
+    const ch=window.echarts.init(el);
+    ch.setOption({
+      tooltip:{trigger:"item",formatter:"{b}：{c} 条（{d}%）",backgroundColor:"#1b2140",borderColor:"#272e52",textStyle:{color:"#e8eaf2"}},
+      legend:{bottom:0,textStyle:{color:"#9aa3c0"}},
+      series:[{type:"pie",radius:["46%","70%"],center:["50%","44%"],
+        itemStyle:{borderRadius:6,borderColor:"#151a2e",borderWidth:3},
+        label:{color:"#ccd3ea",formatter:"{b}\n{d}%"},
+        data:data}]
+    });
+  }else{
+    fbDonut(el,data,dist.total);
+  }
+}
+function fbDonut(el,data,total){
+  const C=2*Math.PI*54;let acc=0;
+  let svg='<svg viewBox="0 0 160 160" width="210" height="210">';
+  for(const d of data){
+    const len=C*(total?(d.value/total):0);
+    svg+='<circle cx="80" cy="80" r="54" fill="none" stroke="'+d.itemStyle.color
+      +'" stroke-width="26" stroke-dasharray="'+len.toFixed(2)+' '+(C-len).toFixed(2)
+      +'" stroke-dashoffset="'+(-acc).toFixed(2)+'" transform="rotate(-90 80 80)"/>';
+    acc+=len;
+  }
+  svg+='<text x="80" y="76" text-anchor="middle" fill="#e8eaf2" font-size="17" font-weight="700">'+total+'</text>'
+    +'<text x="80" y="93" text-anchor="middle" fill="#9aa3c0" font-size="10">条评论</text></svg>';
+  let lg="";
+  for(const d of data){
+    lg+='<span><i style="background:'+d.itemStyle.color+'"></i>'+d.name+' '+d.value+' 条（'
+      +(total?(d.value/total*100).toFixed(1):"0")+'%）</span>';
+  }
+  el.innerHTML='<div class="fb-wrap">'+svg+'<div class="fb-legend">'+lg+'</div></div>';
+}
+function renderTopicBars(el,topicStats){
+  const rows=topicStats.filter(function(t){return t.topic!=="其他";}).slice(0,8);
+  if(window.echarts){
+    el.innerHTML="";
+    const ch=window.echarts.init(el);
+    const cats=rows.map(function(r){return r.topic;}).reverse();
+    const mk=function(key,color){return {name:key==="pos"?"正面":(key==="neu"?"中性":"负面"),type:"bar",stack:"t",
+      barWidth:16,itemStyle:{color:color,borderRadius:2},
+      data:rows.map(function(r){return r[key];}).reverse()};};
+    ch.setOption({
+      tooltip:{trigger:"axis",axisPointer:{type:"shadow"},backgroundColor:"#1b2140",borderColor:"#272e52",textStyle:{color:"#e8eaf2"}},
+      legend:{top:0,textStyle:{color:"#9aa3c0"}},
+      grid:{left:92,right:24,top:34,bottom:8},
+      xAxis:{type:"value",axisLabel:{color:"#9aa3c0"},splitLine:{lineStyle:{color:"rgba(39,46,82,.6)"}}},
+      yAxis:{type:"category",data:cats,axisLabel:{color:"#ccd3ea"},axisLine:{show:false},axisTick:{show:false}},
+      series:[mk("pos","#34d399"),mk("neu","#fbbf24"),mk("neg","#f87171")]
+    });
+  }else{
+    let html="";
+    for(const r of rows){
+      const wPos=r.total?(r.pos/r.total*100):0,wNeu=r.total?(r.neu/r.total*100):0,wNeg=r.total?(r.neg/r.total*100):0;
+      html+='<div class="fb-bar"><div class="lab"><span>'+r.topic+'</span><span>提及 '+r.total+' · 负面率 '+r.rate+'%</span></div>'
+        +'<div class="track">'
+        +'<div class="seg" style="width:'+wPos+'%;background:#34d399"></div>'
+        +'<div class="seg" style="width:'+wNeu+'%;background:#fbbf24"></div>'
+        +'<div class="seg" style="width:'+wNeg+'%;background:#f87171"></div>'
+        +'</div></div>';
+    }
+    el.innerHTML='<div style="padding:6px 2px">'+html+'</div>';
+  }
+}
+/* ================= UI 渲染 ================= */
+let LAST_RESULT=null, LAST_SOURCE="";
+function sentTag(s){
+  const cls=s==="正面"?"pos":(s==="负面"?"neg":"neu");
+  return '<span class="tag '+cls+'">'+s+'</span>';
+}
+function renderResults(res,metaText){
+  LAST_RESULT=res;
+  const box=document.getElementById("results");
+  box.classList.remove("hidden");
+  document.getElementById("resMeta").textContent=metaText;
+  const d=res.dist;
+  document.getElementById("summaryChips").innerHTML=
+    '<div class="kpi"><div class="k">有效评论（原始 '+res.clean.rawCount+' 条，去重/过滤 '+(res.clean.dup+res.clean.short)+' 条）</div><div class="v">'+d.total+'</div></div>'
+   +'<div class="kpi"><div class="k">正面占比</div><div class="v pos">'+d.posPct+'%</div></div>'
+   +'<div class="kpi"><div class="k">中性占比</div><div class="v neu">'+d.neuPct+'%</div></div>'
+   +'<div class="kpi"><div class="k">负面占比</div><div class="v neg">'+d.negPct+'%</div></div>'
+   +'<div class="kpi"><div class="k">最高风险议题</div><div class="v" style="font-size:16px;color:#f87171">'
+   +(res.insight.risks.length?res.insight.risks[0].topic:"—")+'</div></div>';
+  const donut=document.getElementById("donutBox");
+  const topicBox=document.getElementById("topicBox");
+  ensureECharts(function(){
+    renderDonut(donut,d);
+    renderTopicBars(topicBox,res.topicStats);
+  });
+  document.getElementById("insightText").textContent=res.insight.suggestion;
+  document.getElementById("insightMeta").textContent="数据面："+res.insight.headline+"　|　口碑亮点："+res.insight.strength;
+  let ic="";
+  for(const r of res.insight.risks){
+    ic+='<div class="issue-card"><h4>'+esc(r.topic)+'<span class="n">负面 '+r.neg+' 条 · 议题负面率 '+r.rate+'%</span></h4>'
+      +'<div class="adv">'+esc(r.advice)+'</div>'
+      +(r.sample?'<div class="quote">'+esc(r.sample)+'</div>':'')+'</div>';
+  }
+  document.getElementById("issueCards").innerHTML=ic;
+  let rows=res.items.map(function(it,i){
+    return '<tr><td>'+(i+1)+'</td><td>'+esc(it.text)+'</td><td>'+sentTag(it.sentiment)+'</td>'
+      +'<td>'+it.emotions.map(function(e){return '<span class="tag hit">'+esc(e)+'</span>';}).join('')+'</td>'
+      +'<td>'+it.topics.map(function(t){return '<span class="tag topic">'+esc(t)+'</span>';}).join('')+'</td>'
+      +'<td>'+it.hits.slice(0,6).map(function(h){return '<span class="tag hit">'+esc(h)+'</span>';}).join('')
+      +(it.engine==="LLM"?'<span class="tag pos">LLM</span>':'')+'</td></tr>';
+  }).join("");
+  document.getElementById("reviewTbody").innerHTML=rows;
+  box.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function collectInput(){
+  const active=document.querySelector(".tab.active").getAttribute("data-tab");
+  if(active==="paste"){
+    const lines=document.getElementById("pasteBox").value.split(/\n+/).filter(function(s){return s.trim();});
+    return {texts:lines,source:"粘贴评论 "+lines.length+" 条"};
+  }
+  if(active==="link"){
+    const sid=document.getElementById("scenarioSel").value;
+    const sc=SCENARIOS.filter(function(s){return s.id===sid;})[0]||SCENARIOS[0];
+    const url=document.getElementById("videoLink").value.trim();
+    return {texts:getScenarioTexts(sc.tags==="ABC"?"all":sc.tags),
+      source:(url?("视频链接（"+esc(url)+"）"):"演示场景")+" · "+sc.name};
+  }
+  const card=document.querySelector(".chip-card.active");
+  const sid=card?card.getAttribute("data-sid"):"all";
+  const sc=SCENARIOS.filter(function(s){return s.id===sid;})[0]||SCENARIOS[0];
+  return {texts:getScenarioTexts(sc.tags==="ABC"?"all":sc.tags),source:"仿真样本 · "+sc.name};
+}
+/* ================= 在线 LLM 增强模式 ================= */
+const PROVIDERS={
+  deepseek:{base:"https://api.deepseek.com/v1",model:"deepseek-chat"},
+  moonshot:{base:"https://api.moonshot.cn/v1",model:"moonshot-v1-8k"},
+  openai:{base:"https://api.openai.com/v1",model:"gpt-4o-mini"},
+  compat:{base:"",model:""}
+};
+function extractJSON(txt){
+  try{return JSON.parse(txt);}catch(e){}
+  const fence=txt.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if(fence){try{return JSON.parse(fence[1]);}catch(e){}}
+  const b=txt.indexOf("["),e1=txt.lastIndexOf("]");
+  if(b>=0&&e1>b){try{return JSON.parse(txt.slice(b,e1+1));}catch(e){}}
+  const o=txt.indexOf("{"),e2=txt.lastIndexOf("}");
+  if(o>=0&&e2>o){try{return JSON.parse(txt.slice(o,e2+1));}catch(e){}}
+  return null;
+}
+async function callChat(base,key,model,messages){
+  const res=await fetch(base.replace(/\/+$/,"")+"/chat/completions",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+    body:JSON.stringify({model:model,messages:messages,temperature:0})
+  });
+  if(!res.ok)throw new Error("HTTP "+res.status+" "+(await res.text()).slice(0,120));
+  const data=await res.json();
+  return data.choices[0].message.content;
+}
+/* P1+P2 合并 Prompt（与《02-Prompt工程文档.md》对应） */
+const P12_SYS="你是资深游戏社区舆情分析师，深谙中文游戏圈黑话。对每条评论同时完成情感分类与议题归类。只输出 JSON 数组，禁止输出任何其他文字。";
+function buildP12User(chunk,startId){
+  let s="对以下游戏评论逐条分析，输出 JSON 数组，每项格式：\n";
+  s+='{"id":编号,"sentiment":"正面|中性|负面","emotions":["赞赏|喜爱|期待|感动|平静|失望|愤怒|焦虑|厌恶" 中选1-3个],"topics":["玩法机制|画面音乐|氪金物价|运营活动|性能稳定|剧情世界观|竞技环境|新手体验" 可多选],"evidence":"不超过20字原句摘录"}\n';
+  s+="判定规则：理解黑话（坐牢=体验折磨、背刺=官方辜负玩家、吃相难看=付费贪婪、歪=抽卡未出目标、上头=沉迷、护肝=不费时间）；转折句按整体倾向判断；反讽需结合整句语境；无法判断时记为中性且降低置信。\n评论列表：\n";
+  for(let i=0;i<chunk.length;i++){s+=(startId+i)+". "+chunk[i]+"\n";}
+  return s;
+}
+const P3_SYS="你是拥有10年经验的游戏运营复盘专家，擅长把舆情数据转成可执行的运营决策。只输出 JSON 对象，禁止输出任何其他文字。";
+function buildP3User(res){
+  const negativeQuotes=[];
+  for(const r of res.insight.risks){if(r.sample)negativeQuotes.push("["+r.topic+"] "+r.sample);}
+  const stats={情感分布:res.dist,议题分布:res.topicStats.map(function(t){return {议题:t.topic,提及:t.total,正面:t.pos,负面:t.neg,负面率:t.rate+"%"};}),负面代表原声:negativeQuotes};
+  return "以下是某游戏视频评论区的舆情统计：\n"+JSON.stringify(stats)+"\n\n请输出 JSON：\n"
+   +'{"one_liner":"一句话复盘建议（不超过50字）","risks":[{"issue":"问题","data_evidence":"数据依据","action":"建议动作","priority":"P0|P1|P2"}],"strength":"值得保持的亮点+理由"}\nrisks 最多 3 条，按优先级排序。';
+}
+function mergeLLMItems(res,llmArr){
+  if(!Array.isArray(llmArr))return 0;
+  let n=0;
+  for(const r of llmArr){
+    const id=typeof r.id==="number"?r.id:parseInt(r.id,10);
+    const it=res.items[id-1];
+    if(!it)continue;
+    if(r.sentiment&&["正面","中性","负面"].indexOf(r.sentiment)>=0)it.sentiment=r.sentiment;
+    if(Array.isArray(r.emotions)&&r.emotions.length)it.emotions=r.emotions.slice(0,3);
+    if(Array.isArray(r.topics)&&r.topics.length)it.topics=r.topics;
+    it.engine="LLM";n++;
+  }
+  return n;
+}
+async function runLLMFlow(texts,btn){
+  const key=document.getElementById("apiKey").value.trim();
+  const base=document.getElementById("baseUrl").value.trim();
+  const model=document.getElementById("modelName").value.trim();
+  const st=document.getElementById("llmStatus");
+  if(!key||!base||!model){toast("请先填写 Base URL、模型名与 API Key");return;}
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="spin"></span> 调用中…';}
+  let res=runPipeline(texts);
+  const CHUNK=25;let okBatches=0,failBatches=0;
+  try{
+    for(let s=0;s<res.items.length;s+=CHUNK){
+      const chunk=res.items.slice(s,s+CHUNK).map(function(it){return it.text;});
+      st.textContent="在线增强中：情感+议题批处理 "+(Math.floor(s/CHUNK)+1)+"/"+(Math.ceil(res.items.length/CHUNK))+" …";
+      try{
+        const out=await callChat(base,key,model,[
+          {role:"system",content:P12_SYS},{role:"user",content:buildP12User(chunk,s+1)}]);
+        const arr=extractJSON(out);
+        const merged=mergeLLMItems(res,arr);
+        if(merged>0)okBatches++;else failBatches++;
+      }catch(err){
+        failBatches++;
+        console.warn("LLM batch failed:",err.message);
+      }
+    }
+    res=summarize(res.items,res.clean,okBatches?("在线 LLM 增强（成功 "+okBatches+" 批"+(failBatches?"，降级 "+failBatches+" 批":"")+"）"):"离线词典引擎（在线调用全部失败，已自动降级）");
+    if(okBatches>0){
+      try{
+        st.textContent="在线增强中：生成复盘洞察（P3）…";
+        const out3=await callChat(base,key,model,[
+          {role:"system",content:P3_SYS},{role:"user",content:buildP3User(res)}]);
+        const j3=extractJSON(out3);
+        if(j3&&j3.one_liner){
+          res.insight.suggestion=j3.one_liner+(Array.isArray(j3.risks)&&j3.risks[0]?"（动作："+j3.risks[0].action+"）":"");
+          res.engine+=" + P3 洞察由 LLM 生成";
+        }
+      }catch(err){console.warn("P3 failed:",err.message);}
+    }
+    renderResults(res,LAST_SOURCE+"　|　引擎："+res.engine);
+    st.textContent="完成："+res.engine+"。Key 仅保存在页面内存，不会上传。";
+    toast(okBatches?"LLM 增强完成，报告已更新":"在线调用失败，已降级为离线引擎");
+  }catch(err){
+    toast("意外错误："+err.message);
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent="先用在线 LLM 增强，再出报告";}
+  }
+}
+/* ================= 报告生成与导出 ================= */
+function buildReport(res,source){
+  const L=[];
+  L.push("# 游戏舆情分析报告");
+  L.push("");
+  L.push("- 数据源："+source);
+  L.push("- 分析引擎："+res.engine);
+  L.push("- 生成时间："+new Date().toLocaleString("zh-CN"));
+  L.push("");
+  L.push("## 一、总体情感分布");
+  L.push("");
+  L.push("| 情感 | 条数 | 占比 |");
+  L.push("| --- | --- | --- |");
+  const d=res.dist;
+  L.push("| 正面 | "+d.pos+" | "+d.posPct+"% |");
+  L.push("| 中性 | "+d.neu+" | "+d.neuPct+"% |");
+  L.push("| 负面 | "+d.neg+" | "+d.negPct+"% |");
+  L.push("");
+  L.push("## 二、议题热度与风险");
+  L.push("");
+  L.push("| 议题 | 总提及 | 正面 | 中性 | 负面 | 负面率 |");
+  L.push("| --- | --- | --- | --- | --- | --- |");
+  for(const t of res.topicStats){
+    L.push("| "+t.topic+" | "+t.total+" | "+t.pos+" | "+t.neu+" | "+t.neg+" | "+t.rate+"% |");
+  }
+  L.push("");
+  L.push("## 三、核心风险与建议");
+  L.push("");
+  res.insight.risks.forEach(function(r,i){
+    L.push((i+1)+". **"+r.topic+"**（负面 "+r.neg+" 条，议题负面率 "+r.rate+"%）："+r.advice);
+    if(r.sample)L.push("   - 玩家原声："+r.sample);
+  });
+  if(!res.insight.risks.length)L.push("暂无明显风险议题。");
+  L.push("");
+  L.push("## 四、一句话复盘建议");
+  L.push("");
+  L.push("> "+res.insight.suggestion);
+  L.push("");
+  L.push("## 五、口碑亮点");
+  L.push("");
+  L.push(res.insight.strength);
+  L.push("");
+  L.push("---");
+  L.push("由「游戏评论舆情分类器」生成（秋招作品集演示）· 方法论见《01-工具与模型选择.md》· Prompt 见《02-Prompt工程文档.md》");
+  return L.join("\n");
+}
+/* ================= 初始化 ================= */
+function init(){
+  window.__toastEl=document.getElementById("toast");
+  const tabs=document.querySelectorAll(".tab");
+  tabs.forEach(function(tb){
+    tb.addEventListener("click",function(){
+      tabs.forEach(function(x){x.classList.remove("active");});
+      document.querySelectorAll(".tabpane").forEach(function(p){p.classList.remove("active");});
+      tb.classList.add("active");
+      document.getElementById("pane-"+tb.getAttribute("data-tab")).classList.add("active");
+    });
+  });
+  const sel=document.getElementById("scenarioSel");
+  const cards=document.getElementById("sampleCards");
+  SCENARIOS.forEach(function(sc,i){
+    const cnt=RAW_SAMPLES.filter(function(r){return sc.tags==="ABC"||r[1].split("").some(function(c){return sc.tags.indexOf(c)>=0;});}).length;
+    const op=document.createElement("option");
+    op.value=sc.id;op.textContent=sc.name+"（约 "+cnt+" 条）";
+    sel.appendChild(op);
+    const cd=document.createElement("div");
+    cd.className="chip-card"+(i===0?" active":"");
+    cd.setAttribute("data-sid",sc.id);
+    cd.innerHTML='<div class="t">'+sc.name+'</div><div class="d">'+sc.desc+' · 约 '+cnt+' 条评论</div>';
+    cd.addEventListener("click",function(){
+      document.querySelectorAll(".chip-card").forEach(function(x){x.classList.remove("active");});
+      cd.classList.add("active");
+    });
+    cards.appendChild(cd);
+  });
+  const pasteBox=document.getElementById("pasteBox");
+  pasteBox.addEventListener("input",function(){
+    const n=pasteBox.value.split(/\n+/).filter(function(s){return s.trim();}).length;
+    document.getElementById("pasteCount").textContent=n;
+  });
+  const provSel=document.getElementById("provSel");
+  function fillProv(){
+    const p=PROVIDERS[provSel.value];
+    document.getElementById("baseUrl").value=p.base;
+    document.getElementById("modelName").value=p.model;
+  }
+  provSel.addEventListener("change",fillProv);fillProv();
+  document.getElementById("btnRun").addEventListener("click",function(){
+    const inp=collectInput();
+    if(!inp.texts.length){toast("请先输入评论或选择样本数据");return;}
+    LAST_SOURCE=inp.source;
+    const res=runPipeline(inp.texts);
+    renderResults(res,inp.source+"　|　引擎："+res.engine);
+  });
+  document.getElementById("btnLLM").addEventListener("click",function(){
+    const inp=collectInput();
+    if(!inp.texts.length){toast("请先输入评论或选择样本数据");return;}
+    LAST_SOURCE=inp.source;
+    runLLMFlow(inp.texts,this);
+  });
+  document.getElementById("btnCopy").addEventListener("click",function(){
+    if(!LAST_RESULT)return;
+    const md=buildReport(LAST_RESULT,LAST_SOURCE);
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(md).then(function(){toast("Markdown 报告已复制到剪贴板");});
+    }else{toast("当前环境不支持剪贴板，请使用下载");}
+  });
+  document.getElementById("btnDownload").addEventListener("click",function(){
+    if(!LAST_RESULT)return;
+    const md=buildReport(LAST_RESULT,LAST_SOURCE);
+    const blob=new Blob(["\ufeff"+md],{type:"text/markdown;charset=utf-8"});
+    const a=document.createElement("a");
+    const now=new Date();
+    const pad=function(x){return x<10?"0"+x:x;};
+    a.href=URL.createObjectURL(blob);
+    a.download="舆情分析报告-"+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+"-"+pad(now.getHours())+pad(now.getMinutes())+".md";
+    document.body.appendChild(a);a.click();a.remove();
+    toast("报告已下载");
+  });
+  ensureECharts(function(){
+    if(CHART_LIB_FAILED){
+      document.getElementById("runHint").textContent="提示：当前无网络，图表将以内置 SVG/条形渲染降级显示，功能不受影响。";
+    }
+  });
+}
+if(typeof document!=="undefined"&&document.getElementById){
+  if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}
+  else{init();}
+}
+</script>
+</body>
+</html>
